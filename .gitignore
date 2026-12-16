@@ -1,0 +1,16 @@
+/app/
+/source/
+/build/
+/packages/
+/node_modules/
+/对话记录/
+/tools/*
+!/tools/*.py
+!/tools/*.mjs
+*.exe
+*.dll
+*.log
+*.tmp
+*.ini
+.env*
+__pycache__/
