@@ -29,6 +29,8 @@ internal static class Contact {
     // Use the last *displayed* frame at mouse-down. Dragging discards the result.
     public static string Hit(int skin,string anim,int frame,double x,double y){
         var b=Get(skin,anim);
+        int o=Math.Max(0,frame)*Stride;
+        double px=x*8192,py=y*8192;
         int part=Engine.Pick(frame,(float)x,(float)y);
         var roles=Parts[skin][anim];
         if(part>=0&&part<roles.Length){
@@ -36,10 +38,21 @@ internal static class Contact {
                 case 1:return "battle";
                 case 2:return "affinity";
                 case 3:return "main";
+                case 4:return "touch_head";
+                case 5:return "touch_1";
+                case 6:case 7:
+                    // Some hairpins and earpieces share a mesh with the hair.
+                    // Project onto the current brow axis to follow head tilt.
+                    if(o+Stride>b.Length)return "touch_head";
+                    double left=BitConverter.ToInt16(b,o+8),top=BitConverter.ToInt16(b,o+10);
+                    double dx=BitConverter.ToInt16(b,o+24)-left,dy=BitConverter.ToInt16(b,o+26)-top;
+                    double d=dx*dx+dy*dy;
+                    if(d<1)return "touch_head";
+                    double u=((px-left)*dx+(py-top)*dy)/d,v=((py-top)*dx-(px-left)*dy)/d;
+                    bool ornament=roles[part]==6?u<.14&&v<-.11&&v>-.65:v>-.86;
+                    return ornament?"affinity":"touch_head";
             }
         }
-        int o=Math.Max(0,frame)*Stride;
-        double px=x*8192,py=y*8192;
         if(o+Stride<=b.Length&&px>=BitConverter.ToInt16(b,o)&&py>=BitConverter.ToInt16(b,o+2)
              &&px<BitConverter.ToInt16(b,o+4)&&py<BitConverter.ToInt16(b,o+6)){
             bool inside=false;
@@ -52,7 +65,7 @@ internal static class Contact {
             }
             return inside?"touch_2":"touch_head";
         }
-        return y>.84?"main":"touch_1";
+        return Assets.Looks[skin].Actor==0&&y>.84?"main":"touch_1";
     }
 }
 }

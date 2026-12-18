@@ -1,4 +1,5 @@
-import {contactMap} from './touch.mjs';
+import {contactMap,fleet,fleetRole} from './touch.mjs';
+const fleetOnly=process.argv.includes('--fleet-only');
 const partsOnly=process.argv.includes('--parts-only');
 const touchOnly=process.argv.includes('--touch-only');
 const which=process.argv.slice(2).find(a=>!a.startsWith('--'));
@@ -28,6 +29,7 @@ const FPS=30;
 let contacts=[],parts=[];
 // Metadata only: each byte matches the renderer mesh ID for that clip.
 function role(key,label){
+ if(fleet[key])return fleetRole(key,label);
  if(key==='live_xuefeng'){
   if(label==='D_HAIR_SIDE_10')return 2;
   if(/^(body|leg_[LR]|D_BODY_1[5689])$/.test(label))return 3;
@@ -158,9 +160,24 @@ function valueAt(track,t) {
  let [time,a,b,c,d]=track[lo],dt=Math.max(0,t-time);
  return ((a*dt+b)*dt+c)*dt+d;
 }
+// Large scrolling backdrops may travel far beyond the canvas in the intro.
+// Omit only out-of-range geometry wholly outside the fixed idle viewport.
+function outside(xy,unit,[cx,cy,span]){
+ let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+ for(let i=0;i<xy.length;i+=2){
+  const x=xy[i]*unit,y=xy[i+1]*unit;
+  l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+ }
+ return (l<-32767||t<-32767||r>32767||b>32767) &&
+   (l>cx+span/2||r<cx-span/2||t>cy+span/2||b<cy-span/2);
+}
 function buildLive(k){
  const {model,moc,motions}=liveModel(k),key='live_'+k;
+ const unit=k==="xuefeng"?1024:fleet[key]?512:256;
  const d=model.drawables,p=model.parameters;
+ // On a small desktop canvas an unbounded exit leaves no pixels to grab.
+ // Ease the two farthest exits at the edge. Keep timing, poses and return.
+ const slide=p.ids.indexOf(k==='lafei'?'PARAM_moveX':'PARAM_moveY');
  const geom=Array.from(d.ids,(_,i)=>({tex:d.textureIndices[i],mode:d.constantFlags[i]&3,
    uv:Array.from(d.vertexUvs[i],(v,j)=>j%2?1-v:v),tri:Array.from(d.indices[i]),masks:Array.from(d.masks[i])}));
  let ref=null;
@@ -171,19 +188,28 @@ function buildLive(k){
   for(let j=0;j<n;j++){
    let t=j*duration/n;
    for(let l=0;l<params.length;l++)p.values[l]=params[l]?valueAt(params[l],t):p.defaultValues[l];
+   if(action==='touch_special'&&slide>=0&&(k==='lafei'||k==='biaoqiang')){
+    const start=k==='lafei'?-7:-5;
+    if(p.values[slide]<start)p.values[slide]=start+5*Math.tanh((p.values[slide]-start)/5);
+   }
    model.update();
    let seq=[];
    for(let i=0;i<d.count;i++){
-    if(d.opacities[i]>.002)seq.push({label:d.ids[i],id:i,xy:new Float32Array(d.vertexPositions[i]),alpha:d.opacities[i]});
+    if(d.opacities[i]<=.002)continue;
+    if(ref&&fleet[key]&&outside(d.vertexPositions[i],unit,ref))continue;
+    seq.push({label:d.ids[i],id:i,xy:new Float32Array(d.vertexPositions[i]),alpha:d.opacities[i]});
    }
    seq.sort((a,b)=>d.renderOrders[a.id]-d.renderOrders[b.id]);frames.push(seq);
   }
-  let a=saveClip(key,action,duration,geom,frames,k=="xuefeng"?1024:256,ref);
+  let a=saveClip(key,action,duration,geom,frames,unit,ref);
   if(!ref)ref=a;
  }
  finishContacts(key);
  console.log(key,actions.length,ref);
  model.release();moc._release();
 }
-for(let k of ['xuefeng','xuefeng_2','xuefeng_3','xuefeng_h'])if(!which||which==k)buildSpine(k);
-for(let k of ['xuefeng','xuefeng_3'])if(!which||which=="live_"+k)buildLive(k);
+if(!fleetOnly){
+ for(let k of ['xuefeng','xuefeng_2','xuefeng_3','xuefeng_h'])if(!which||which==k)buildSpine(k);
+ for(let k of ['xuefeng','xuefeng_3'])if(!which||which=="live_"+k)buildLive(k);
+}
+for(const key of Object.keys(fleet))if(!which||key===which)buildLive(key.slice(5));

@@ -12,6 +12,8 @@ using Microsoft.Win32;
 namespace Snow {
 internal sealed class Settings {
     public int Affinity=3,Skin=0, Scale=100, Volume=60, X=int.MinValue,Y=int.MinValue;
+    public readonly int[] LastLook=Assets.Wardrobes.Select(w=>w[0]).ToArray();
+    public int Actor {get{return Assets.Looks[Skin].Actor;}}
     public bool Top=true,Subtitles=true;
     public string FileName=Assets.FileAt("position.ini");
     public void Read(){
@@ -23,17 +25,25 @@ internal sealed class Settings {
                 case "centerX":X=n;break;
                 case "centerY":Y=n;break;
                 case "affinity":if(n>=1&&n<=Assets.Affinities.Length)Affinity=n;break;
-                case "skin":if(n>=0&&n<6)Skin=n;break;
+                case "skin":if(n>=0&&n<Assets.Looks.Length)Skin=n;break;
                 case "size":if(n>=Zoom.Min&&n<=Zoom.Max)Scale=n;break;
                 case "volume":Volume=Math.Min(100,Math.Max(n,0));break;
                 case "top":Top=n!=0;break;
                 case "subtitles":Subtitles=n!=0;break;
+                default:
+                    int actor;
+                    if(v[0].StartsWith("look.")&&int.TryParse(v[0].Substring(5),out actor)&&
+                        actor>=0&&actor<LastLook.Length&&Assets.Wardrobes[actor].Contains(n))LastLook[actor]=n;
+                    break;
             }
         }
+        LastLook[Actor]=Skin;
     }
     public void Save(){
         string tmp=FileName+".tmp";
-        File.WriteAllLines(tmp,new[]{"centerX="+X,"centerY="+Y,"skin="+Skin,"size="+Scale,"volume="+Volume,"top="+(Top?1:0),"subtitles="+(Subtitles?1:0),"affinity="+Affinity});
+        LastLook[Actor]=Skin;
+        var common=new[]{"centerX="+X,"centerY="+Y,"skin="+Skin,"size="+Scale,"volume="+Volume,"top="+(Top?1:0),"subtitles="+(Subtitles?1:0),"affinity="+Affinity};
+        File.WriteAllLines(tmp,common.Concat(LastLook.Select((s,i)=>"look."+i+"="+s)));
         if(File.Exists(FileName))File.Replace(tmp,FileName,null);else File.Move(tmp,FileName);
     }
 }
@@ -75,7 +85,9 @@ internal sealed class Pet:Form {
     int lineIndex,battleIndex;
     bool welcomePending,padBlank;
     int oldVolume=60;
-    public string Idle {get{return Pref.Skin<4?"normal":"idle";}}
+    public string Idle {get{return Assets.Looks[Pref.Skin].Live?"idle":"normal";}}
+    public string ActorName {get{return Assets.Actors[Pref.Actor];}}
+    internal string TrayLabel {get{return ActorName+"桌宠  ·  双击打开控制台";}}
     public bool IsPaused {get{return paused;}}
     public string Now {get;private set;}
     string activeVoice="";
@@ -122,7 +134,7 @@ internal sealed class Pet:Form {
     void AffinityPopup(){
         if(wardrobe!=null)wardrobe.Dispose();
         wardrobe=new ContextMenuStrip{Font=new Font("Microsoft YaHei UI",10f),ShowImageMargin=false};
-        wardrobe.Items.Add(new ToolStripMenuItem("好感度  ·  点头饰播放"){Enabled=false});
+        wardrobe.Items.Add(new ToolStripMenuItem("好感度  ·  点"+Assets.Looks[Pref.Skin].Ornament+"播放"){Enabled=false});
         wardrobe.Items.Add(new ToolStripSeparator());
         AddAffinityItems(wardrobe.Items);
         int x=controls.Left+Art.LeftEdge(7)*controls.Width/Art.BaseWidth;
@@ -140,14 +152,21 @@ internal sealed class Pet:Form {
         welcomePending=false;
         if(Now==null&&!paused)Trigger("login");
     }
+    internal void AddOutfits(ToolStripItemCollection items){
+        foreach(int skin in Assets.Wardrobes[Pref.Actor]){
+            int n=skin;
+            items.Add(Item(Assets.Looks[n].Name,()=>ChangeSkin(n),Pref.Skin==n));
+        }
+    }
     public void Shortcut(int index){
+        if(index>=Art.FirstActor&&index<Art.FirstActor+Assets.Actors.Length){
+            ChangeActor(index-Art.FirstActor);return;
+        }
         switch(index){
             case 0:
                 if(wardrobe!=null)wardrobe.Dispose();
                 wardrobe=new ContextMenuStrip{Font=new Font("Microsoft YaHei UI",10f),ShowImageMargin=false};
-                for(int i=0;i<Assets.Names.Length;i++){
-                    int n=i;wardrobe.Items.Add(Item(Assets.Names[i],()=>ChangeSkin(n),Pref.Skin==i));
-                }
+                AddOutfits(wardrobe.Items);
                 wardrobe.Show(new Point(controls.Left,controls.Top),ToolStripDropDownDirection.AboveRight);break;
             case 1: OpenLibrary(0);break;
             case 3: ToggleSubtitles();break;
@@ -208,8 +227,8 @@ internal sealed class Pet:Form {
         if(!test){
             menu=new ContextMenuStrip{Font=new Font("Microsoft YaHei UI",10f),ShowImageMargin=false};
             menu.Opening+=(o,e)=>PrepareMenu();
-            menu.Items.Add("雪风");
-            tray=new NotifyIcon{Icon=Icon,Text="雪风桌宠  ·  双击打开控制台",Visible=true,ContextMenuStrip=menu};
+            menu.Items.Add(ActorName);
+            tray=new NotifyIcon{Icon=Icon,Text=TrayLabel,Visible=true,ContextMenuStrip=menu};
             tray.DoubleClick+=(o,e)=>OpenLibrary(0);
             SystemEvents.DisplaySettingsChanged+=DisplayChanged;
         }
@@ -306,10 +325,20 @@ internal sealed class Pet:Form {
             SmartTop.Stack(raise||!SmartTop.IsTop(Handle),SmartTop.FindOverflow(layers),layers);
         }
     }
+    public void ChangeActor(int actor){
+        if(actor<0||actor>=Assets.Actors.Length||actor==Pref.Actor)return;
+        ChangeSkin(Pref.LastLook[actor]);
+    }
     public void ChangeSkin(int n){
-        if(n==Pref.Skin)return;
-        StopVoice();Assets.ReadModel(n);Pref.Skin=n;lineIndex=battleIndex=0;paused=false;
+        if(n==Pref.Skin||n<0||n>=Assets.Looks.Length)return;
+        StopVoice();
+        Pref.LastLook[Pref.Actor]=Pref.Skin;
+        Assets.ReadModel(n);
+        Pref.Skin=n;lineIndex=battleIndex=0;paused=false;
         SetMotion(Idle,true);Pref.Save();
+        if(tray!=null)tray.Text=TrayLabel;
+        SyncOverlays();
+        if(library!=null&&!library.IsDisposed)library.Bind();
     }
     void SetMotion(string name,bool loop){
         frames=Assets.ReadAction(Pref.Skin,name,out duration);
@@ -319,6 +348,7 @@ internal sealed class Pet:Form {
     public void ChooseAction(string name){StopVoice();paused=false;SetMotion(name,name==Idle);}
     public void StopVoice(){Engine.Stop();activeVoice="";audioEnd=0;Now=null;pages=null;RefreshCaption();}
     public void PlayLine(Line line){
+        if(line.Actor!=Pref.Actor)return;
         StopVoice(); paused=false;
         SetMotion(Assets.Move(Pref.Skin,line),false);
         Engine.Speak(Assets.VoicePath(line),Pref.Volume);
@@ -348,7 +378,7 @@ internal sealed class Pet:Form {
         i=repeat?i%frames:Math.Min(i,frames-1);
         if(paused&&last>=0)i=last;
         if(!force&&last==i)return;
-        if(Engine.Paint(i,surface.side,(Pref.Skin>=4&&surface.side<370)?2:1,surface.pixels)==0)throw new InvalidOperationException("无法绘制 "+anim);
+        if(Engine.Paint(i,surface.side,(Assets.Looks[Pref.Skin].Live&&surface.side<370)?2:1,surface.pixels)==0)throw new InvalidOperationException("无法绘制 "+anim);
         if(padBlank)Engine.PadBlank(surface.pixels,surface.side);
         surface.ShowAt(Handle,Location);last=i;
     }
@@ -388,7 +418,7 @@ internal sealed class Pet:Form {
         if(!drag&&Math.Abs(dx)+Math.Abs(dy)<Math.Max(6,surface.side/60))return;
         if(!drag){
             drag=true;StopVoice();Cursor=Cursors.SizeAll;
-            if(Pref.Skin<4&&!paused)SetMotion(dx<0?"tuozhuai2":"tuozhuai",true);
+            if(!Assets.Looks[Pref.Skin].Live&&!paused)SetMotion(dx<0?"tuozhuai2":"tuozhuai",true);
         }
         Point target=BoundPet(new Point(origin.X+dx,origin.Y+dy),Screen.FromPoint(pt).WorkingArea,surface.side);
         if(Location!=target)Location=target;
@@ -432,7 +462,7 @@ internal sealed class Pet:Form {
     }
     void PrepareMenu(){
         var old=menu.Items.Cast<ToolStripItem>().ToArray();menu.Items.Clear();foreach(var item in old)item.Dispose();
-        menu.Items.Add(Item("雪风  ·  外观与语音",()=>OpenLibrary(0)));
+        menu.Items.Add(Item(ActorName+"  ·  外观与语音",()=>OpenLibrary(0)));
         menu.Items.Add(Item("动作一览",()=>OpenLibrary(1)));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("摸摸头  ·  耳朵 / 头发",()=>Trigger("touch_head")));
@@ -440,8 +470,13 @@ internal sealed class Pet:Form {
         var bond=new ToolStripMenuItem("好感度  ·  "+AffinityName);
         AddAffinityItems(bond.DropDownItems);menu.Items.Add(bond);
         menu.Items.Add(Item("送礼物",()=>Trigger("present_like")));
+        var actor=new ToolStripMenuItem("切换角色");
+        for(int i=0;i<Assets.Actors.Length;i++){
+            int n=i;actor.DropDownItems.Add(Item(Assets.Actors[i],()=>ChangeActor(n),n==Pref.Actor));
+        }
+        menu.Items.Add(actor);
         var look=new ToolStripMenuItem("切换外观");
-        for(int i=0;i<Assets.Names.Length;i++){int n=i;look.DropDownItems.Add(Item(Assets.Names[i],()=>ChangeSkin(n),Pref.Skin==i));}
+        AddOutfits(look.DropDownItems);
         menu.Items.Add(look);
         var zoom=new ToolStripMenuItem("大小  ·  "+Pref.Scale+"%");
         foreach(int s in new[]{45,50,65,80,100,115,130,150,175,200,225,250,275,300}){int q=s;zoom.DropDownItems.Add(Item(q+"%",()=>SetSize(q),q==Pref.Scale));}
@@ -454,7 +489,7 @@ internal sealed class Pet:Form {
         menu.Items.Add(Item("智能置顶（全屏时隐藏）",ToggleTop,Pref.Top));
         menu.Items.Add(Item(paused?"继续动画":"暂停动画",Pause));
         bool hidden=ManuallyHidden||WindowState==FormWindowState.Minimized;
-        menu.Items.Add(Item(hidden?"显示雪风":FullscreenHidden?"退出全屏后仍隐藏":"暂时隐藏",()=>SetManualHidden(!hidden)));
+        menu.Items.Add(Item(hidden?"显示"+ActorName:FullscreenHidden?"退出全屏后仍隐藏":"暂时隐藏",()=>SetManualHidden(!hidden)));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("退出桌宠",Close));
     }

@@ -80,21 +80,51 @@ internal sealed class Surface:IDisposable {
     }
 }
 internal sealed class Line {
-    public string Key,File,Group,Name;
-    public int Ms,Variant;
-    public Line(string line){
-        string[] a=line.Split('\t');Key=a[0];File=a[1];Group=a[2];Ms=int.Parse(a[3]);Name=a[4];Variant=int.Parse(a[5]);
+    public readonly string Key,Code,File,Group,Name,Caption;
+    public readonly int Ms,Variant,Actor;
+    public Line(int actor,string prefix,string line,Dictionary<string,string> captions){
+        string[] a=line.Split('\t');
+        Actor=actor;File=prefix+a[1];Group=a[2];Ms=int.Parse(a[3]);Name=a[4];Variant=int.Parse(a[5]);
+        // Key uniquely identifies a recording. Code identifies the interaction.
+        Key=prefix+a[0];Caption=captions[a[0]];
+        Code=Variant==0?a[0]:a[0].Substring(0,a[0].LastIndexOf('_'));
+    }
+}
+internal sealed class Look {
+    public readonly int Actor,Variant;
+    public readonly string Model,Name,Ornament;
+    public bool Live {get{return Model.StartsWith("live_");}}
+    public Look(int actor,string model,string name,int variant,string ornament="头饰"){
+        Actor=actor;Model=model;Name=name;Variant=variant;Ornament=ornament;
     }
 }
 internal static class Assets {
     public static readonly string Home=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app");
     public static string FileAt(string name){return Path.Combine(Home,name);}
-    public static readonly string[] Models={"xuefeng","xuefeng_2","xuefeng_3","xuefeng_h","live_xuefeng","live_xuefeng_3"};
-    public static readonly string[] Names={"原装","白伞","红绸","花嫁","原装 · Live2D","红绸 · Live2D"};
-    public static readonly int[] Variant={0,1,2,8,0,2};
-    public static readonly Line[] Lines=File.ReadAllLines(FileAt("voices.tsv")).Select(x=>new Line(x)).ToArray();
+    public static readonly string[] Actors={"雪风","拉菲","标枪","绫波","明石"};
+    // Indices are persisted in position.ini. Keep the six existing indices stable.
+    public static readonly Look[] Looks={
+        new Look(0,"xuefeng","原装",0),new Look(0,"xuefeng_2","白伞",1),
+        new Look(0,"xuefeng_3","红绸",2),new Look(0,"xuefeng_h","花嫁",8),
+        new Look(0,"live_xuefeng","原装 · Live2D",0),new Look(0,"live_xuefeng_3","红绸 · Live2D",2),
+        new Look(1,"live_lafei","原装",0,"红色发箍"),new Look(1,"live_lafei_4","白兔迎春",3,"发箍或发辫蝴蝶结"),
+        new Look(2,"live_biaoqiang","原装",0,"皇冠"),new Look(2,"live_biaoqiang_3","沙滩野餐会",2,"头顶花饰"),
+        new Look(3,"live_lingbo","原装",0,"头饰根部或船锚领带"),new Look(3,"live_lingbo_10","黯然礼装",11,"头饰根部"),
+        new Look(4,"live_mingshi","原装",0,"发夹或铃铛")
+    };
+    public static readonly int[][] Wardrobes=Enumerable.Range(0,Actors.Length).Select(actor=>
+        Enumerable.Range(0,Looks.Length).Where(i=>Looks[i].Actor==actor).ToArray()).ToArray();
+    public static readonly Line[][] Voices=Enumerable.Range(0,Actors.Length).Select(ReadLines).ToArray();
+    public static readonly Line[] Lines=Voices.SelectMany(v=>v).ToArray();
+    static Line[] ReadLines(int actor){
+        string prefix=actor==0?"":Looks[Wardrobes[actor][0]].Model.Substring("live_".Length)+"/";
+        string dir=actor==0?Home:Path.Combine(FileAt("voice"),prefix);
+        var captions=File.ReadAllLines(Path.Combine(dir,"captions.tsv"))
+            .Select(l=>l.Split('\t')).ToDictionary(a=>a[0],a=>a[1]);
+        return File.ReadAllLines(Path.Combine(dir,"voices.tsv")).Select(s=>new Line(actor,prefix,s,captions)).ToArray();
+    }
     public static readonly Dictionary<string,string> Motions=File.ReadAllLines(FileAt("actions.tsv")).Select(x=>x.Split('\t')).ToDictionary(x=>x[0],x=>x[1]);
-    public static string Folder(int skin){return FileAt(Path.Combine("models",Models[skin]));}
+    public static string Folder(int skin){return FileAt(Path.Combine("models",Looks[skin].Model));}
     public static string ActionPath(int skin,string label){return Path.Combine(Folder(skin),label+".yka");}
     public static string VoicePath(Line line){return Path.Combine(FileAt("voice"),line.File);}
     public static void ReadModel(int skin){
@@ -109,23 +139,26 @@ internal static class Assets {
         return frames;
     }
     public static Line Resolve(int skin,string key){
-        string alt=key+"_"+Variant[skin];
-        return Lines.FirstOrDefault(v=>v.Key==alt)??Lines.First(v=>v.Key==key);
+        var look=Looks[skin];
+        var set=Voices[look.Actor];
+        return set.FirstOrDefault(v=>v.Code==key&&v.Variant==look.Variant)
+            ??set.First(v=>v.Code==key&&v.Variant==0);
     }
     // Current outfit first, then any base recordings not already included.
     // Keep exact Line objects to prevent the resolver from replacing a base
     // recording with the same outfit-specific clip a second time.
     public static Line[] Rotation(int skin,bool battle){
-        var keys=battle?new[]{"warcry","skill","hp","mvp","lose"}:new[]{"main_1","main_2","main_3","main_4","main_5"};
+        var set=Voices[Looks[skin].Actor];
+        var keys=battle?new[]{"warcry","skill","hp","mvp","lose"}:
+            set.Where(v=>v.Variant==0&&v.Code.StartsWith("main_")).Select(v=>v.Code).OrderBy(k=>k).ToArray();
         return keys.Select(k=>Resolve(skin,k))
-            .Concat(keys.Select(k=>Lines.First(v=>v.Key==k))).Distinct().ToArray();
+            .Concat(keys.Select(k=>set.First(v=>v.Code==k&&v.Variant==0))).Distinct().ToArray();
     }
     public static readonly string[] Affinities={"失望","陌生","友好","喜欢","爱","誓约"};
     public static string AffinityKey(int n){return n==6?"propose":"feeling"+n;}
     public static string Move(int skin,Line voice){
-        string k=voice.Key;
-        if(voice.Variant!=0)k=k.Substring(0,k.LastIndexOf('_'));
-        if(skin>=4){
+        string k=voice.Code;
+        if(Looks[skin].Live){
             switch(k){
                 case "touch_1":return "touch_body";
                 case "touch_2":return "touch_special";

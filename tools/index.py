@@ -17,6 +17,7 @@ for token,o in D.items():
 (prefix/'voices.tsv').write_text('\n'.join(rows),'utf-8')
 actions=dict(attack='出击',attack_left='向左出击',dance='跳舞',dead='退场',motou='摸头',move='前进',move_left='向左移动',normal='日常待机',sit='坐下',skill='技能',sleep='打盹',stand='站立',stand2='站立变化',touch='触摸回应',tuozhuai='被提起',tuozhuai2='被提起 · 变化',victory='庆祝',walk='散步',wash='清洗',yun='晕乎乎',idle='日常待机',touch_special='特殊互动',touch_body='触摸回应',touch_head='摸头',wedding='誓约',home='返回港区',login='登录问候',complete='委托完成',mission='任务提醒',mail='收到邮件',mission_complete='任务完成',effect='场景效果',main_1='主界面 · 1',main_2='主界面 · 2',main_3='主界面 · 3')
 for k,v in zip('event gold jump oil run stand touch walk'.split(),'事件 奖励 跳跃 补给 奔跑 站立 回应 走路'.split()):actions['dafuweng_'+k]='棋盘 · '+v
+actions.update(diamond='钻石',gold='物资',oil='石油')
 (prefix/'actions.tsv').write_text('\n'.join(k+'\t'+v for k,v in actions.items()),'utf-8')
 stats=[]
 for i,key in enumerate(['xuefeng','xuefeng_2','xuefeng_3','xuefeng_h','live_xuefeng','live_xuefeng_3']):

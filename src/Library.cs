@@ -9,8 +9,10 @@ namespace Snow {
 internal sealed class Library:Form {
     static Color Page=Color.FromArgb(246,248,252),Ink=Color.FromArgb(28,44,70),Muted=Color.FromArgb(79,99,125),Blue=Color.FromArgb(18,100,154),Sky=Color.FromArgb(223,240,252);
     readonly Pet owner;
-    readonly Image[] covers=new Image[6];
-    readonly Button[] skins=new Button[6];
+    readonly Image[] covers=new Image[Assets.Looks.Length];
+    readonly Button[] skins=new Button[Assets.Looks.Length];
+    readonly ComboBox characters=new ComboBox();
+    readonly Label hint=new Label();
     readonly Button[] tabs=new Button[2];
     readonly ListBox rows=new ListBox();
     readonly ComboBox filter=new ComboBox();
@@ -88,19 +90,34 @@ internal sealed class Library:Form {
         ratio=Math.Max(.62f,ratio);
         ClientSize=new Size(D(548),D(658));BackColor=Page;DoubleBuffered=true;
         Location=new Point(Math.Max(work.Left,Math.Min(p.Left-Width-D(14),work.Right-Width)),work.Top+(work.Height-Height)/2);
-        TextAt(heading,"雪风",22,12,286,44,26,Ink,true);
-        TextAt(new Label(),"点头饰听好感语音，点腰部轮播主界面语音，点 Q 版舰装听战斗语音。",24,55,480,22,13,Muted);
+        TextAt(heading,p.ActorName,22,12,276,44,24,Ink,true);
+        TextAt(hint,"",24,55,500,22,13,Muted);
+        characters.DropDownStyle=ComboBoxStyle.DropDownList;characters.FlatStyle=FlatStyle.Flat;
+        characters.Font=F(15,true);characters.AccessibleName="切换角色";
+        characters.Items.AddRange(Assets.Actors);
+        characters.SelectionChangeCommitted+=(s,e)=>owner.ChangeActor(characters.SelectedIndex);
+        Put(characters,303,24,96,32);
         Btn("回到右下角",410,21,114,32,()=>owner.ResetLocation());
-        for(int i=0;i<6;i++){
-            int n=i;using(var raw=Image.FromFile(Path.Combine(Assets.Folder(i),"cover.png")))covers[i]=new Bitmap(raw);
-            var box=Btn("",22+i*85,90,79,105,()=>{owner.ChangeSkin(n);Bind();});
-            box.AccessibleName=Assets.Names[i];skins[i]=box;
+        for(int i=0;i<Assets.Looks.Length;i++){
+            int n=i;
+            var look=Assets.Looks[n];var outfits=Assets.Wardrobes[look.Actor];
+            int width=(502-6*(outfits.Length-1))/outfits.Length;
+            var box=Btn("",22+Array.IndexOf(outfits,n)*(width+6),90,width,105,()=>owner.ChangeSkin(n));
+            box.AccessibleName=look.Name;skins[i]=box;box.Visible=false;
             box.Paint+=(s,e)=>{
                 bool sel=n==owner.Pref.Skin;var g=e.Graphics;g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                 g.Clear(sel?Sky:Color.White);
-                g.DrawImage(covers[n],new Rectangle(D(3),D(3),D(73),D(73)));
-                using(var fn=F(n>=4?10.5f:12,sel))
-                 TextRenderer.DrawText(g,Assets.Names[n],fn,new Rectangle(0,D(76),box.Width,D(24)),sel?Blue:Ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
+                if(covers[n]==null)using(var raw=Image.FromFile(Path.Combine(Assets.Folder(n),"cover.png")))covers[n]=new Bitmap(raw);
+                var align=TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding;
+                if(width>=200){
+                    g.DrawImage(covers[n],new Rectangle(D(5),D(4),D(96),D(96)));
+                    using(var fn=F(16,true))TextRenderer.DrawText(g,look.Name,fn,new Rectangle(D(110),D(23),box.Width-D(116),D(28)),sel?Blue:Ink,align);
+                    using(var fn=F(13))TextRenderer.DrawText(g,sel?"Live2D  ·  使用中":"Live2D",fn,new Rectangle(D(110),D(52),box.Width-D(116),D(24)),sel?Blue:Muted,align);
+                }else{
+                    g.DrawImage(covers[n],new Rectangle(D(3),D(3),D(73),D(73)));
+                    using(var fn=F(look.Live?10.5f:12,sel))
+                        TextRenderer.DrawText(g,look.Name,fn,new Rectangle(0,D(76),box.Width,D(24)),sel?Blue:Ink,TextFormatFlags.HorizontalCenter|align);
+                }
                 if(sel)using(var brush=new SolidBrush(Blue))g.FillRectangle(brush,0,box.Height-D(3),box.Width,D(3));
             };
         }
@@ -130,6 +147,7 @@ internal sealed class Library:Form {
         refresh.Start();
     }
     void Run(int i){
+        if(shown!=owner.Pref.Skin){Bind();return;}
         if(i<0||i>=content.Count)return;
         Row t=content[i];
         if(!owner.Visible)owner.SetManualHidden(false);
@@ -155,9 +173,19 @@ internal sealed class Library:Form {
         }
     }
     public void SetPage(int value){mode=value;Bind();}
-    void Bind(){
-        shown=owner.Pref.Skin;heading.Text="雪风  /  "+Assets.Names[shown];
-        foreach(var tile in skins)tile.Invalidate();
+    internal void Bind(){
+        shown=owner.Pref.Skin;
+        int actor=owner.Pref.Actor;
+        var look=Assets.Looks[shown];
+        Text=owner.ActorName+"  ·  桌宠设置";
+        heading.Text=owner.ActorName+"  /  "+look.Name;
+        characters.SelectedIndex=actor;
+        hint.Text=look.Live?"点"+look.Ornament+"听好感语音，点腰部或腿部轮播主界面语音。":
+            "点头饰听好感语音，点腰部轮播主界面语音，点 Q 版舰装听战斗语音。";
+        for(int n=0;n<skins.Length;n++){
+            skins[n].Visible=Assets.Looks[n].Actor==actor;
+            if(skins[n].Visible)skins[n].Invalidate();
+        }
         for(int j=0;j<2;j++){
             tabs[j].BackColor=j==mode?Blue:Color.White;tabs[j].ForeColor=j==mode?Color.White:Muted;
             tabs[j].FlatAppearance.MouseOverBackColor=j==mode?Blue:Sky;
@@ -166,12 +194,13 @@ internal sealed class Library:Form {
         rows.BeginUpdate();rows.Items.Clear();content.Clear();
         if(mode==0){
             int f=filter.SelectedIndex;
-            foreach(Line v in Assets.Lines){
-                if(f==1&&v.Variant!=0&&v.Variant!=Assets.Variant[shown])continue;
-                if(f==2&&v.Group!="daily"||f==3&&v.Group!="battle"||f==4&&v.Group!="gift"||f==5&&!v.Key.StartsWith("touch"))continue;
+            var lines=Assets.Voices[actor];
+            foreach(Line v in lines){
+                if(f==1&&v.Variant!=0&&v.Variant!=look.Variant)continue;
+                if(f==2&&v.Group!="daily"||f==3&&v.Group!="battle"||f==4&&v.Group!="gift"||f==5&&!v.Code.StartsWith("touch"))continue;
                 string cat=v.Group=="daily"?"日常":v.Group=="battle"?"战斗":"礼物";
-                int variant=Array.IndexOf(Assets.Variant,v.Variant);
-                string label=v.Variant!=0?Assets.Names[variant]:(Assets.Lines.Any(l=>l.Key==v.Key+"_1"||l.Key==v.Key+"_2"||l.Key==v.Key+"_8")?"原装":"通用");
+                string label=v.Variant!=0?Assets.Looks[Assets.Wardrobes[actor].First(n=>Assets.Looks[n].Variant==v.Variant)].Name:
+                    (lines.Any(l=>l.Code==v.Code&&l.Variant!=0)?"原装":"通用");
                 content.Add(new Row{Name=v.Name,Tag=cat+"  ·  "+label,Seconds=(v.Ms/1000d).ToString("0.0")+" 秒",Line=v});
             }
         }else{

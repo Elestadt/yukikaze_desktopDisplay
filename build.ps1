@@ -13,10 +13,12 @@ try {
         $py=$Python
         if(-not (Test-Path -LiteralPath $py)){throw '请使用 -Python 参数指定 Python 3.12 路径。'}
         if($Extract){& $py -X utf8 -B tools/extract.py; Confirm-YukiBuildStep '读取雪风资源'}
+        if($Extract){& $py -X utf8 -B tools/fleet.py --extract; Confirm-YukiBuildStep '读取拉菲、标枪、绫波、明石的 Live2D 与语音资源'}
         & $py -X utf8 -B tools/prepare.py; Confirm-YukiBuildStep '模型准备'
         & node tools/pack.mjs; Confirm-YukiBuildStep '动作构建'
         & $py -X utf8 -B tools/voice.py; Confirm-YukiBuildStep '语音'
         & $py -X utf8 -B tools/index.py; Confirm-YukiBuildStep '生成清单'
+        & $py -X utf8 -B tools/fleet.py --covers --voices; Confirm-YukiBuildStep '生成其他角色的缩略图、语音与字幕'
         if ($Extract) { & $py -X utf8 -B tools/native_text.py --extract } else { & $py -X utf8 -B tools/native_text.py }
         Confirm-YukiBuildStep '原生字幕'
         & $py -X utf8 -B tools/check.py; Confirm-YukiBuildStep '模型预览'

@@ -33,8 +33,9 @@ def curves(anim,paths):
     for x in raw.m_ConstantClip.data: tracks.append([[0,0,0,0,x]])
     assert len(names)==len(tracks)
     return dict(duration=m.m_StopTime,tracks={nm[11:]:tr for nm,tr in zip(names,tracks) if nm.startswith('Parameters/') and tr})
-for kind in ('char','live2d'):
-    for path in Path('source',kind).iterdir():
+def prepare(kind,models):
+    for name in models:
+        path=Path('source',kind,name)
         key=('live_' if kind=='live2d' else '')+path.name
         dst=Path('app/models',key);dst.mkdir(parents=True,exist_ok=True)
         textures(path,dst)
@@ -54,4 +55,11 @@ for kind in ('char','live2d'):
                 ob1=ob.read()
                 actions[ob1.m_Name]=curves(ob1,paths)
         (path/'motions.json').write_text(json.dumps(actions,separators=(',',':'),allow_nan=False),'utf-8')
-        print(key,len(actions))
+        print(key,len(actions),flush=True)
+
+if __name__=='__main__':
+    from fleet import SKINS
+    if '--fleet-only' not in sys.argv:
+        prepare('char',['xuefeng','xuefeng_2','xuefeng_3','xuefeng_h'])
+        prepare('live2d',['xuefeng','xuefeng_3'])
+    prepare('live2d',SKINS)
