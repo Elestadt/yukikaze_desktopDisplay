@@ -58,8 +58,8 @@ def prepare(kind,models):
         print(key,len(actions),flush=True)
 
 if __name__=='__main__':
-    from fleet import SKINS
+    from fleet import MODELS
     if '--fleet-only' not in sys.argv:
         prepare('char',['xuefeng','xuefeng_2','xuefeng_3','xuefeng_h'])
         prepare('live2d',['xuefeng','xuefeng_3'])
-    prepare('live2d',SKINS)
+    prepare('live2d',MODELS)

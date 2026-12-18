@@ -64,7 +64,7 @@ internal static class Art {
     internal static int LeftEdge(int action){return Edges[Array.IndexOf(Actions,action)];}
     public static int Height(int side){return (int)Math.Round(BaseHeight*Scale(side));}
     public static double Scale(int side){return Math.Min(1.18,Math.Max(.81,side/420d));}
-    const int Inset=5;
+    const int Inset=7;
     static readonly int ActorWidth=(BaseWidth-2*Inset)/Assets.Actors.Length;
     public static int Slot(Point p,Size size){
         if(size.Width<=0||size.Height<=0||p.Y<0||p.Y>=size.Height||p.X<0||p.X>=size.Width)return -1;
@@ -141,7 +141,8 @@ internal static class Art {
     // the selected outfit. Decode only once and do not hold any files open.
     static readonly Lazy<Bitmap[]> Portraits=new Lazy<Bitmap[]>(()=>{
         var frames=new[]{new Rectangle(165,32,145,145),new Rectangle(159,44,151,151),
-            new Rectangle(163,36,158,158),new Rectangle(172,40,134,134),new Rectangle(170,36,138,138)};
+            new Rectangle(163,36,158,158),new Rectangle(172,40,134,134),new Rectangle(170,36,138,138),
+            new Rectangle(160,19,160,160)};
         return frames.Select((rect,i)=>{
             int skin=Assets.Wardrobes[i].First(n=>Assets.Looks[n].Live);
             using(var original=new Bitmap(Path.Combine(Assets.Folder(skin),"cover.png")))
@@ -156,7 +157,7 @@ internal static class Art {
             int left=Inset+i*ActorWidth;
             if(selected||hot)Fill(g,selected?(hot?Color.FromArgb(15,100,150):Blue):Color.FromArgb(221,240,252),
                                  left+2,47,ActorWidth-4,35,16);
-            var rect=new Rectangle(left+8,50,29,29);
+            var rect=new Rectangle(left+6,51,27,27);
             var state=g.Save();
             using(var clip=new GraphicsPath()){
                 clip.AddEllipse(rect);
@@ -166,7 +167,7 @@ internal static class Art {
             }
             g.Restore(state);
             using(var ring=new Pen(selected?Color.White:Color.FromArgb(181,206,222),1.2f))g.DrawEllipse(ring,rect);
-            Label(g,Assets.Actors[i],text,selected?Color.White:Ink,left+60,64);
+            Label(g,Assets.Actors[i],text,selected?Color.White:Ink,left+52,64);
         }
     }
     public static Bitmap Bar(int side,int pct,bool sub,int hover,bool pinned=true,string affinity="友好",int actor=0){

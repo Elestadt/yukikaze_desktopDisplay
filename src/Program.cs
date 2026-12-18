@@ -101,13 +101,17 @@ internal static class Program {
  }
  static void CheckFleet(Pet p,StreamWriter writer){
     // Visible landmarks on each Live2D idle frame at 480px, independent of the hit maps.
-    var face=new[]{new Point(233,155),new Point(268,124),new Point(242,157),new Point(239,181),new Point(238,137),new Point(224,134),new Point(239,133)};
-    var hair=new[]{new Point(193,43),new Point(242,68),new Point(240,94),new Point(228,148),new Point(213,30),new Point(236,95),new Point(183,35)};
-    var ornament=new[]{new Point(220,57),new Point(241,130),new Point(290,54),new Point(236,125),new Point(239,225),new Point(212,108),new Point(186,72)};
-    var arm=new[]{new Point(161,318),new Point(237,181),new Point(186,270),new Point(290,185),new Point(186,281),new Point(264,144),new Point(165,313)};
-    var waist=new[]{new Point(229,334),new Point(268,204),new Point(208,318),new Point(234,260),new Point(225,300),new Point(211,223),new Point(232,314)};
-    var counts=new[]{6,9,6,9,3,6,3};
-    Check(Assets.Wardrobes.Select(w=>w.Length).SequenceEqual(new[]{6,2,2,2,1}),"wardrobe sizes");
+    var face=new[]{new Point(233,155),new Point(268,124),new Point(242,157),new Point(239,181),new Point(238,137),new Point(224,134),new Point(239,133),new Point(239,132),new Point(243,151)};
+    var hair=new[]{new Point(193,43),new Point(242,68),new Point(240,94),new Point(228,148),new Point(213,30),new Point(236,95),new Point(183,35),new Point(230,78),new Point(252,94)};
+    var ornament=new[]{new Point(220,57),new Point(241,130),new Point(290,54),new Point(236,125),new Point(239,225),new Point(212,108),new Point(186,72),new Point(236,34),new Point(208,45)};
+    var arm=new[]{new Point(161,318),new Point(237,181),new Point(186,270),new Point(290,185),new Point(186,281),new Point(264,144),new Point(165,313),new Point(185,275),new Point(299,270)};
+    var waist=new[]{new Point(229,334),new Point(268,204),new Point(208,318),new Point(234,260),new Point(225,300),new Point(211,223),new Point(232,314),new Point(240,287),new Point(240,255)};
+    var counts=new[]{6,9,6,9,3,6,3,5,5};
+    Check(Assets.Wardrobes.Select(w=>w.Length).SequenceEqual(new[]{6,2,2,2,1,2}),"wardrobe sizes");
+    var legacy=new Settings{FileName=Path.Combine(Path.GetDirectoryName(p.Pref.FileName),"legacy-five.ini")};
+    File.WriteAllLines(legacy.FileName,new[]{"skin=9","look.0=4","look.1=7","look.2=9","look.3=11","look.4=12"});
+    legacy.Read();
+    Check(legacy.Actor==2&&legacy.LastLook.SequenceEqual(new[]{4,7,9,11,12,13}),"upgrade five-character settings");
     p.ChangeSkin(4);
     for(int actor=1;actor<Assets.Actors.Length;actor++){
         p.Trigger("login");p.Shortcut(Art.FirstActor+actor);
@@ -126,13 +130,18 @@ internal static class Program {
             Check(mains.Length==counts[i]&&mains.All(l=>l.Actor==actor)&&mains.Distinct().Count()==mains.Length,"rotation "+skin);
             foreach(var line in mains)TapExact(p,waist[i],line);
             int next=0;
-            foreach(int pct in new[]{45,100,300}){
+            foreach(int pct in new[]{45,80,100,300}){
                 p.SetSize(pct);
                 Tap(p,face[i],"touch_2","face "+pct);
                 Tap(p,hair[i],"touch_head","hair "+pct);
                 Tap(p,arm[i],"touch_1","ordinary "+pct);
                 Tap(p,ornament[i],"feeling3","ornament "+pct);
-                TapExact(p,waist[i],mains[next++]);
+                TapExact(p,waist[i],mains[next++%mains.Length]);
+                if(actor==5){
+                    Tap(p,new Point(298,65),"feeling3","Z23 bow "+pct);
+                    Tap(p,new Point(183,111),"feeling3","Z23 clip "+pct);
+                    TapExact(p,new Point(225,435),mains[next++%mains.Length]);
+                }
             }
             p.SetSize(100);
             for(int level=1;level<=6;level++){
@@ -142,7 +151,7 @@ internal static class Program {
             p.SetAffinity(3);
         }
     }
-    var expected=new[]{4,7,9,11,12};
+    var expected=new[]{4,7,9,11,12,14};
     var saved=new Settings{FileName=p.Pref.FileName};saved.Read();
     Check(saved.LastLook.SequenceEqual(expected),"persist per-actor outfits");
     for(int i=0;i<expected.Length;i++){
@@ -151,7 +160,7 @@ internal static class Program {
         p.PlayLine(Assets.Voices[(i+1)%expected.Length][0]);Check(p.Selected=="","ignore stale voice");
     }
     p.ChangeSkin(0);p.ResetLocation();
-    writer.WriteLine("All 5 character buttons, outfit menus, independent saved looks and voice isolation OK. 7 new Live2D looks: face, head, ordinary, 6 affinity levels and main rotation at 45/100/300% OK.");
+    writer.WriteLine("Character buttons, outfit menus, settings upgrade and voice isolation OK. Live2D face, hair, ordinary, ornaments and main rotation at 45/80/100/300%, all 6 affinity levels OK.");
  }
  static void CheckLogin(string folder,StreamWriter writer){
     string dir=Path.Combine(folder,"mock-launch-"+Guid.NewGuid().ToString("N"));
@@ -162,7 +171,8 @@ internal static class Program {
     AutoStart.Set(dir,exe,false);
     Check(!AutoStart.IsEnabled(dir,exe),"startup disabled");Directory.Delete(dir);
     var expected=new[]{"login","login_1","login_2","login","login","login_2","lafei/login","lafei/login_3",
-        "biaoqiang/login","biaoqiang/login_2","lingbo/login","lingbo/login_11","mingshi/login"};
+        "biaoqiang/login","biaoqiang/login_2","lingbo/login","lingbo/login_11","mingshi/login","z23/login","z23/login"};
+    Check(expected.Length==Assets.Looks.Length,"login coverage");
     var screen=SystemInformation.VirtualScreen;
     var area=new Rectangle(screen.Left-4000,screen.Top-3000,2560,1528);
     for(int skin=0;skin<expected.Length;skin++){
@@ -339,7 +349,7 @@ internal static class Program {
     string folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"build");
     Directory.CreateDirectory(folder);
     using(var writer=new StreamWriter(Path.Combine(folder,"test.log"),false,Encoding.UTF8)){
-        Check(Assets.Voices.Select(v=>v.Length).SequenceEqual(new[]{61,41,43,43,28}),"voice entries");
+        Check(Assets.Voices.Select(v=>v.Length).SequenceEqual(new[]{61,41,43,43,28,31}),"voice entries");
         Check(Assets.Lines.All(l=>File.Exists(Assets.VoicePath(l))),"missing wav");
         Check(Pet.DefaultCenter(new Rectangle(0,0,2560,1528))==new Point(2315,1311),"position");
         Check(Pet.Bound(new Point(-900,4567),new Rectangle(-1920,0,1920,1040),300)==new Point(-900,740),"multimonitor");
@@ -365,7 +375,7 @@ internal static class Program {
             writer.WriteLine(Assets.Looks[skin].Model+"   "+tested+" motions");
          }
         }
-        Check(total==219,"motion count");
+        Check(total==247,"motion count");
         CheckLogin(folder,writer);
         using(var p=new Pet(true)){
             p.Pref.FileName=Path.Combine(folder,"test-position.ini");p.Pref.Volume=0;
@@ -405,7 +415,7 @@ internal static class Program {
                     Check(targets.SequenceEqual(row==0?Art.Actions:Enumerable.Range(Art.FirstActor,Assets.Actors.Length)),"shortcut row "+row+" at "+pct);
                 }
             }
-            writer.WriteLine("Shortcut bar: 8 actions and 5 character switches, 45-300% hit areas OK.");
+            writer.WriteLine("Shortcut bar: 8 actions and "+Assets.Actors.Length+" character switches, 45-300% hit areas OK.");
             int captions=0;
             foreach(int pct in new[]{45,65,80,100,115,130,150,200,250,300}){
                 int size=(int)Math.Round(420*pct/100d);
@@ -442,7 +452,8 @@ internal static class Program {
             p.Shortcut(6);Check(p.Pref.Scale==100,"larger");
             p.Shortcut(5);Check(p.Pref.Scale==100,"reset size");
             p.StopVoice();
-            foreach(int skin in new[]{0,7})
+            var previews=new Dictionary<int,string>{{0,"shortcuts"},{7,"fleet"},{13,"z23"}};
+            foreach(int skin in previews.Keys)
             using(var preview=new Bitmap(550,650))
             using(var gfx=Graphics.FromImage(preview))
             using(var cover=Image.FromFile(Path.Combine(Assets.Folder(skin),"cover.png")))
@@ -452,7 +463,7 @@ internal static class Program {
                 gfx.DrawImage(cover,65,121,420,420);
                 gfx.DrawImageUnscaled(bar,(550-bar.Width)/2,540);
                 gfx.DrawImageUnscaled(bubble,(550-bubble.Width)/2,121-bubble.Height);
-                preview.Save(Path.Combine(folder,skin==0?"shortcuts.png":"fleet.png"),System.Drawing.Imaging.ImageFormat.Png);
+                preview.Save(Path.Combine(folder,previews[skin]+".png"),System.Drawing.Imaging.ImageFormat.Png);
                 if(skin!=0)continue;
                 using(var overlay=new Bitmap(420,420))
                 using(var g=Graphics.FromImage(overlay)){
@@ -475,16 +486,16 @@ internal static class Program {
                     Check(actors.SelectedIndex==actor&&rows.Items.Count==Assets.Voices[actor].Length,"voice UI "+skin);
                     Check(ui.Controls.OfType<Button>().Where(b=>b.Visible&&b.AccessibleName!=null)
                         .Select(b=>b.AccessibleName).OrderBy(x=>x).SequenceEqual(Assets.Wardrobes[actor].Select(n=>Assets.Looks[n].Name).OrderBy(x=>x)),"outfit UI "+skin);
-                    if(skin==0||skin==7)using(var img=new Bitmap(ui.Width,ui.Height)){
+                    if(previews.ContainsKey(skin))using(var img=new Bitmap(ui.Width,ui.Height)){
                         ui.Refresh();ui.DrawToBitmap(img,new Rectangle(0,0,ui.Width,ui.Height));
-                        img.Save(Path.Combine(folder,skin==0?"library.png":"fleet-library.png"),System.Drawing.Imaging.ImageFormat.Png);
+                        img.Save(Path.Combine(folder,skin==0?"library.png":previews[skin]+"-library.png"),System.Drawing.Imaging.ImageFormat.Png);
                     }
                     filter.SelectedIndex=1;
                     Check(rows.Items.Count==Assets.Voices[actor].Count(v=>v.Variant==0||v.Variant==Assets.Looks[skin].Variant),"outfit filter "+skin);
                     filter.SelectedIndex=0;
                     ui.SetPage(1);Check(rows.Items.Count==Directory.GetFiles(Assets.Folder(skin),"*.yka").Length,"motion UI "+skin);
                 }
-                writer.WriteLine("Open settings panel follows all 13 looks. Voice list, filter, outfit cards and motion counts OK.");
+                writer.WriteLine("Open settings panel follows all "+Assets.Looks.Length+" looks. Voice list, filter, outfit cards and motion counts OK.");
                 ui.Hide();
             }
         }

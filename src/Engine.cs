@@ -101,8 +101,8 @@ internal sealed class Look {
 internal static class Assets {
     public static readonly string Home=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app");
     public static string FileAt(string name){return Path.Combine(Home,name);}
-    public static readonly string[] Actors={"雪风","拉菲","标枪","绫波","明石"};
-    // Indices are persisted in position.ini. Keep the six existing indices stable.
+    public static readonly string[] Actors={"雪风","拉菲","标枪","绫波","明石","Z23"};
+    // Actor and look indices are persisted in position.ini. Only append new entries.
     public static readonly Look[] Looks={
         new Look(0,"xuefeng","原装",0),new Look(0,"xuefeng_2","白伞",1),
         new Look(0,"xuefeng_3","红绸",2),new Look(0,"xuefeng_h","花嫁",8),
@@ -110,7 +110,9 @@ internal static class Assets {
         new Look(1,"live_lafei","原装",0,"红色发箍"),new Look(1,"live_lafei_4","白兔迎春",3,"发箍或发辫蝴蝶结"),
         new Look(2,"live_biaoqiang","原装",0,"皇冠"),new Look(2,"live_biaoqiang_3","沙滩野餐会",2,"头顶花饰"),
         new Look(3,"live_lingbo","原装",0,"头饰根部或船锚领带"),new Look(3,"live_lingbo_10","黯然礼装",11,"头饰根部"),
-        new Look(4,"live_mingshi","原装",0,"发夹或铃铛")
+        new Look(4,"live_mingshi","原装",0,"发夹或铃铛"),
+        new Look(5,"live_z23","原装",0,"贝雷帽、蝴蝶结或发夹"),
+        new Look(5,"live_z23_hx","原装 · HX",0,"贝雷帽、蝴蝶结或发夹")
     };
     public static readonly int[][] Wardrobes=Enumerable.Range(0,Actors.Length).Select(actor=>
         Enumerable.Range(0,Looks.Length).Where(i=>Looks[i].Actor==actor).ToArray()).ToArray();

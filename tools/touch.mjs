@@ -5,6 +5,7 @@ const points=12;
 // even between two costumes from the same character.
 const base73=[10,52,53,51,49,45,39,68,2,67,20,16];
 const base72=[9,51,52,50,48,44,38,67,70,66,19,15];
+const z23=['face_base',73,base73,['D_FACE_05','D_FACE_14']];
 export const fleet={
  live_lafei:     ['face_base',73,base73,['D_HAIR_BACK_06','D_HAIR_BACK_07']],
  live_lafei_4:   ['lian',78,[2,69,66,72,73,23,19,17,14,11,9,6],['youer2','zuoer2']],
@@ -12,7 +13,8 @@ export const fleet={
  live_biaoqiang_3:['lian',119,[26,77,79,82,7,10,13,14,16,19,21,23],['houfa','fashi']],
  live_lingbo:    ['face_base',72,base72,['D_HAIR_BACK_02','D_HAIR_BACK_03']],
  live_lingbo_10: ['ArtMesh76',100,[0,66,73,72,29,25,22,19,14,10,6,3],['ArtMesh235','ArtMesh226']],
- live_mingshi:   ['face_base',72,base72,['D_HAIR_BACK_01','D_HAIR_BACK_02','D_HAIR_BACK_00']]
+ live_mingshi:   ['face_base',72,base72,['D_HAIR_BACK_01','D_HAIR_BACK_02','D_HAIR_BACK_00']],
+ live_z23:z23,live_z23_hx:z23
 };
 
 // 2 ornament, 3 main lines, 4 hair, 5 ordinary touch. Empty tags use
@@ -58,6 +60,13 @@ export function fleetRole(key,id){
    if(id==='D_HAIR_BACK_00'||id==='D_BODY_15')return 2;
    if(id==='D_HAIR_SIDE_10')return 6; // the hairpin and side lock share a mesh
    if(/^(leg_[LR]|D_BODY_(0[4-7]|12))$/.test(id))return 3;
+   break;
+  case 'live_z23':case 'live_z23_hx':
+   // Beret, white bow and side clip share the same interaction in both versions.
+   if(/^D_FACE_(09|1[3-5])$/.test(id))return 2;
+   if(/^(body|leg_[LR]|D_BODY_(19|2[3-9]|3[01]|53))$/.test(id))return 3;
+   if(/^D_FACE_(0[125-9]|1[0-9])$/.test(id))return 4;
+   if(id==='body_T')return 5;
    break;
  }
  if(/^D_HAIR_|^face_ear/.test(id))return 4;
